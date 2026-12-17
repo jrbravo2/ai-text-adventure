@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>엘도라 연대기 — AI 판타지 텍스트 어드벤처</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- 상단 헤더 -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">⚔️</span>
+        <h1 class="brand-title">엘도라 연대기</h1>
+        <span id="header-mode-badge" class="badge badge-demo hidden">데모 모드</span>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-open-settings" class="btn btn-sm" type="button">⚙️ API 설정</button>
+        <button id="btn-open-save" class="btn btn-sm" type="button">💾 저장/불러오기</button>
+        <button id="btn-new-game" class="btn btn-sm hidden" type="button">🔄 새 모험</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 1. 시작 / 캐릭터 생성 화면 -->
+  <main id="setup-screen" class="setup-screen">
+    <section class="hero-card">
+      <div class="hero-header">
+        <h2>안개에 잠긴 엘도라 왕국</h2>
+        <p>AI 게임 마스터와 함께 나만의 판타지 모험을 떠나거나, API 키 없이 데모 스토리를 즐겨보세요.</p>
+      </div>
+
+      <!-- 자동 저장 이어하기 배너 -->
+      <div id="continue-banner" class="continue-banner hidden">
+        <div class="continue-info">
+          이전 모험 기록이 있습니다: <strong id="continue-summary"></strong>
+        </div>
+        <div class="btn-row" style="margin-top:0">
+          <button id="btn-continue-game" class="btn btn-primary btn-sm" type="button">이어하기</button>
+          <button id="btn-clear-autosave" class="btn btn-ghost btn-sm" type="button">기록 삭제</button>
+        </div>
+      </div>
+
+      <!-- 플레이 모드 선택 -->
+      <div class="form-section">
+        <label class="form-label">1. 플레이 모드 선택</label>
+        <div class="mode-grid">
+          <button type="button" class="mode-card selected" data-mode="demo">
+            <div class="mode-card-title">
+              <span>📖 데모 모드 (바로 플레이)</span>
+              <span class="badge badge-demo">키 불필요</span>
+            </div>
+            <p class="mode-card-desc">API 키 없이도 즐길 수 있는 16개 분기·4종 엔딩의 완성된 판타지 스토리. 사지방에서 API가 막혀도 동작합니다.</p>
+          </button>
+          <button type="button" class="mode-card" data-mode="ai">
+            <div class="mode-card-title">
+              <span>✨ AI 모드 (Gemini API)</span>
+              <span class="badge badge-ai">무한 자유도</span>
+            </div>
+            <p class="mode-card-desc">내 Gemini API 키로 AI 게임 마스터가 매 턴 이야기를 즉석 생성합니다. 자유 입력으로 무엇이든 시도해 보세요!</p>
+          </button>
+        </div>
+      </div>
+
+      <!-- 캐릭터 이름 -->
+      <div class="form-section">
+        <label class="form-label" for="input-player-name">2. 모험가 이름</label>
+        <input id="input-player-name" class="text-input" type="text" maxlength="12" placeholder="예: 아린, 카엘, 홍길동 (비워두면 기본 이름)">
+      </div>
+
+      <!-- 직업 선택 -->
+      <div class="form-section">
+        <label class="form-label">3. 직업 선택 (능력치와 AI 판정에 반영)</label>
+        <div id="class-grid" class="class-grid"></div>
+      </div>
+
+      <!-- 시작 버튼 -->
+      <div class="setup-footer">
+        <div id="setup-key-note" class="key-status-note"></div>
+        <div class="btn-row" style="margin-top:0">
+          <button id="btn-setup-settings" class="btn hidden" type="button">⚙️ API 키 입력하기</button>
+          <button id="btn-start-game" class="btn btn-primary" type="button">모험 시작하기 →</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 2. 메인 게임 화면 -->
+  <main id="game-screen" class="game-screen hidden">
+    <!-- 좌측: 캐릭터 상태 & 인벤토리 패널 -->
+    <aside id="status-panel" class="status-panel">
+      <button id="btn-toggle-status" class="status-mobile-toggle" type="button" aria-expanded="true">
+        <span id="mobile-status-summary">상태 & 인벤토리</span>
+        <span id="mobile-status-arrow">▼</span>
+      </button>
+
+      <div class="status-body" style="display:flex; flex-direction:column; gap:14px;">
+        <div class="char-header">
+          <div>
+            <div id="stat-name" class="char-name">모험가</div>
+            <div id="stat-class" class="char-class">⚔️ 전사</div>
+          </div>
+          <span id="stat-turn" class="badge badge-ai">턴 0</span>
+        </div>
+
+        <!-- HP 바 -->
+        <div class="bar-block">
+          <div class="bar-label">
+            <span>❤️ 체력 (HP)</span>
+            <strong id="stat-hp-text">100 / 100</strong>
+          </div>
+          <div class="bar-track">
+            <div id="stat-hp-bar" class="bar-fill hp-high" style="width: 100%"></div>
+          </div>
+        </div>
+
+        <!-- 능력치 + 골드 -->
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-box-label">골드</div>
+            <div id="stat-gold" class="stat-box-val">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-box-label">힘</div>
+            <div id="stat-str" class="stat-box-val">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-box-label">지능</div>
+            <div id="stat-int" class="stat-box-val">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-box-label">민첩</div>
+            <div id="stat-agi" class="stat-box-val">0</div>
+          </div>
+        </div>
+
+        <!-- 위치 & 퀘스트 -->
+        <div class="meta-row">
+          <div class="meta-item">
+            <span class="meta-key">📍 위치</span>
+            <span id="stat-location" class="meta-val">-</span>
+          </div>
+          <div>
+            <div class="bar-label">
+              <span class="meta-key">📜 메인 퀘스트</span>
+              <strong id="stat-quest-pct">0%</strong>
+            </div>
+            <div id="stat-quest-title" class="quest-title">-</div>
+            <div class="bar-track">
+              <div id="stat-quest-bar" class="bar-fill quest" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 인벤토리 -->
+        <div class="inv-section">
+          <h3><span>🎒 인벤토리</span><span id="stat-inv-count">0/20</span></h3>
+          <div id="inv-list" class="inv-list"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 우측: 스토리 로그 & 행동 입력 -->
+    <section class="story-column">
+      <div id="story-log" class="story-log" aria-live="polite"></div>
+
+      <div id="loading-box" class="loading-box hidden">
+        <div class="spinner" aria-hidden="true"></div>
+        <span>AI 게임 마스터가 이야기를 엮는 중입니다...</span>
+      </div>
+
+      <div id="error-box" class="error-box hidden" role="alert">
+        <div id="error-message"></div>
+        <div class="error-actions">
+          <button id="btn-retry" class="btn btn-sm btn-primary" type="button">다시 시도</button>
+          <button id="btn-error-settings" class="btn btn-sm" type="button">⚙️ API 설정</button>
+          <button id="btn-switch-demo" class="btn btn-sm" type="button">📖 데모 모드로 전환</button>
+        </div>
+      </div>
+
+      <div id="ending-card" class="ending-card hidden">
+        <h3 id="ending-title">엔딩</h3>
+        <p id="ending-summary"></p>
+        <div class="btn-row" style="justify-content:center;">
+          <button id="btn-ending-new" class="btn btn-primary" type="button">새 모험 시작하기</button>
+          <button id="btn-ending-save" class="btn" type="button">💾 기록 백업하기</button>
+        </div>
+      </div>
+
+      <div id="action-panel" class="action-panel">
+        <div id="choices-list" class="choices-list"></div>
+        <form id="free-input-form" class="free-input-form">
+          <input id="free-input" class="text-input" type="text" maxlength="200" placeholder="직접 행동을 입력해 보세요 (예: 횃불을 들고 벽을 조사한다)">
+          <button id="btn-send-action" class="btn btn-primary" type="submit">행동</button>
+        </form>
+        <div class="input-hint">
+          <span id="input-mode-hint">숫자키 1~4로 선택지를 바로 고를 수 있습니다.</span>
+          <span id="input-char-count">0 / 200</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 모달 1: ⚙️ AI API 설정 -->
+  <div id="modal-settings" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="settings-title">⚙️ Gemini API 설정</h3>
+        <button class="btn btn-ghost btn-sm" type="button" data-close-modal="modal-settings">✕ 닫기</button>
+      </div>
+
+      <div class="modal-section">
+        <label class="form-label" for="input-api-key">Google Gemini API 키</label>
+        <div class="input-with-btn">
+          <input id="input-api-key" class="text-input" type="password" autocomplete="off" spellcheck="false" placeholder="AIzaSy...">
+          <button id="btn-toggle-key-vis" class="btn btn-sm" type="button">보기</button>
+        </div>
+
+        <label class="checkbox-row">
+          <input id="chk-save-key" type="checkbox">
+          <span><strong>이 기기에 저장</strong> (브라우저 localStorage에 키 보관)</span>
+        </label>
+
+        <div class="warn-box">
+          ⚠️ <strong>사지방(사이버지식정보방) 공용 PC 주의!</strong><br>
+          기본값은 <strong>저장 안 함(메모리에만 임시 보관)</strong>입니다. 공용 PC에서는 체크하지 마시고, 브라우저를 닫으면 키가 자동으로 사라지게 두는 것을 강력히 권장합니다. API 키는 오직 브라우저에서 Google Gemini 서버로만 직접 전송됩니다.
+        </div>
+      </div>
+
+      <div class="modal-section">
+        <label class="form-label" for="input-model-name">모델 이름</label>
+        <input id="input-model-name" class="text-input" type="text" placeholder="gemini-3.5-flash-lite">
+        <div class="preset-row">
+          <button type="button" class="preset-chip" data-model="gemini-3.5-flash-lite">gemini-3.5-flash-lite (기본·가장 빠름)</button>
+          <button type="button" class="preset-chip" data-model="gemini-3.6-flash">gemini-3.6-flash (균형)</button>
+          <button type="button" class="preset-chip" data-model="gemini-4-hydrogen">gemini-4-hydrogen (고품질)</button>
+        </div>
+      </div>
+
+      <div class="modal-section">
+        <details class="guide-details">
+          <summary>📖 무료 Gemini API 키 발급 방법 (1분 소요)</summary>
+          <ol>
+            <li><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio (aistudio.google.com/apikey)</a>에 접속해 Google 계정으로 로그인합니다.</li>
+            <li><strong>Create API key (API 키 만들기)</strong> 버튼을 클릭합니다.</li>
+            <li>생성된 <code>AIza...</code> 형태의 키를 복사해 위 입력창에 붙여넣으세요.</li>
+            <li>무료 티어(신용카드 불필요)로 <code>gemini-3.5-flash-lite</code> 등을 하루 수십~수백 턴 충분히 즐길 수 있습니다.</li>
+            <li>공용 PC에서 사용 후에는 Google AI Studio에서 로그아웃하고, 키가 노출되었다면 즉시 삭제(Delete) 후 재발급하세요.</li>
+          </ol>
+        </details>
+      </div>
+
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button id="btn-clear-key" class="btn btn-danger btn-sm" type="button">키 지우기</button>
+        <button id="btn-save-settings" class="btn btn-primary" type="button">설정 적용</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달 2: 💾 저장 / 불러오기 -->
+  <div id="modal-save" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="save-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="save-title">💾 저장 / 불러오기</h3>
+        <button class="btn btn-ghost btn-sm" type="button" data-close-modal="modal-save">✕ 닫기</button>
+      </div>
+
+      <div class="warn-box" style="margin-top:0; margin-bottom:16px;">
+        💡 <strong>사지방 PC는 재부팅하면 브라우저 데이터가 초기화됩니다.</strong><br>
+        모험을 이어가고 싶다면 아래 <strong>JSON 파일 저장</strong>이나 <strong>세이브 코드 복사</strong>로 개인 메일/메모에 백업해 두세요! (세이브 데이터에는 API 키가 절대 포함되지 않습니다.)
+      </div>
+
+      <div class="modal-section">
+        <label class="form-label">1. 파일로 내보내기 / 불러오기 (.json)</label>
+        <div class="btn-row">
+          <button id="btn-export-json" class="btn btn-sm" type="button">⬇️ JSON 파일 다운로드</button>
+          <button id="btn-import-json-trigger" class="btn btn-sm" type="button">⬆️ JSON 파일 불러오기</button>
+          <input id="input-import-file" type="file" accept=".json,application/json" class="hidden">
+        </div>
+      </div>
+
+      <div class="modal-section">
+        <label class="form-label" for="textarea-save-code">2. 세이브 코드 복사 / 붙여넣기</label>
+        <textarea id="textarea-save-code" class="save-textarea" placeholder="여기에 세이브 코드(ATA1....) 또는 JSON을 붙여넣고 '코드로 불러오기'를 누르세요."></textarea>
+        <div class="btn-row">
+          <button id="btn-copy-code" class="btn btn-sm" type="button">📋 현재 세이브 코드 복사</button>
+          <button id="btn-load-code" class="btn btn-primary btn-sm" type="button">📂 코드로 불러오기</button>
+        </div>
+      </div>
+
+      <div class="modal-section" style="margin-bottom:0">
+        <label class="form-label">3. 이 브라우저 자동 저장 (localStorage)</label>
+        <div id="local-save-status" style="font-size:0.84rem; color:var(--text-muted); margin-bottom:6px;"></div>
+        <div class="btn-row">
+          <button id="btn-local-save-now" class="btn btn-sm" type="button">지금 브라우저에 저장</button>
+          <button id="btn-local-delete" class="btn btn-danger btn-sm" type="button">브라우저 저장 삭제</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="js/engine.js"></script>
+  <script src="js/demo-story.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
